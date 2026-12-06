@@ -11,6 +11,9 @@ export default tsdownConfig(({ outDir = outputDirectory }) => ({
 	parsedTsConfig,
 	entry: ['src/**/index.(ts|tsx)'],
 	tsconfig: resolve(process.cwd(), tsConfigFile),
+	deps: {
+		onlyBundle: '@alessiofrittoli/type-utils',
+	},
 	copy: [
 		{
 			from: 'src/theme/style.css',

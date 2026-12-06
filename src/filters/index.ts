@@ -1,1 +1,1 @@
-export * from '@/filters/BlurGlow/SSRBlurGlow'
+export * from '@/filters/BlurGlow'

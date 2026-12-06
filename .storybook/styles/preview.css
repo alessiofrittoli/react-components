@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+@source "../../src";
+@source "../stories";
+
+@custom-variant dark {
+	&:where(.dark, .dark *):not(:where(.light, .light *)) {
+		@slot;
+	}
+}
+
+.story-decorator-root {
+	@apply scheme-light dark:scheme-dark dark:text-white;
+}

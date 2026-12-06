@@ -7,3 +7,6 @@
 .DS_Store
 .cache
 tsconfig.tsbuildinfo
+
+*storybook.log
+storybook-stati

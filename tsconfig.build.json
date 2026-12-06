@@ -1,9 +1,10 @@
 {
 	"extends": "@alessiofrittoli/package-configs/tsconfig/react-bundler.json",
-	"include": ["**/*.ts", "**/*.tsx"],
+	"include": ["**/*.ts", "**/*.tsx", ".storybook/**/*.ts", ".storybook/**/*.tsx"],
 	"exclude": ["./dist"],
 	"compilerOptions": {
 		"paths": {
+			"@storybook/*": ["./.storybook/*"],
 			"@/*": ["./src/*"],
 			"#/*": ["./*"]
 		}

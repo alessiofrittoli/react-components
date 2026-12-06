@@ -1,6 +1,12 @@
 /// <reference types='vitest/config' />
 
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { viteConfig } from '@alessiofrittoli/package-configs/vite'
+import { playwright } from '@vitest/browser-playwright'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+
+const dirname = typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url))
 
 console.log(
 	`
@@ -20,16 +26,24 @@ export default viteConfig({
 		environment: 'jsdom',
 		setupFiles: ['vitest-jsdom-setup.ts'],
 		include: ['__tests__/**/*.test.(ts|tsx)'],
-		// projects: [
-		// 	{
-		// 		extends: true,
-		// 		test: {
-		// 			name: 'jsdom',
-		// 			environment: 'jsdom',
-		// 			include: ['__tests__/**/*.test.(ts|tsx)'],
-		// 			setupFiles: ['__tests__/jsdom-setup.ts'],
-		// 		},
-		// 	},
-		// ],
+		projects: [
+			{
+				extends: true,
+				plugins: [
+					// The plugin will run tests for the stories defined in your Storybook config
+					// See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
+					storybookTest({ configDir: path.join(dirname, '.storybook') }),
+				],
+				test: {
+					name: 'storybook',
+					browser: {
+						enabled: true,
+						headless: true,
+						provider: playwright({}),
+						instances: [{ browser: 'chromium' }],
+					},
+				},
+			},
+		],
 	},
 })

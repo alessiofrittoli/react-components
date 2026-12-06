@@ -56,6 +56,7 @@ export const BlurGlow: React.FC<BlurGlowProps> = memo(
 		offset,
 		spread,
 		renderSource = true,
+		style: { filter, msFilter, WebkitFilter, ...style } = {},
 		className,
 		children,
 		...props
@@ -64,14 +65,16 @@ export const BlurGlow: React.FC<BlurGlowProps> = memo(
 		const willColorCorrect = typeof saturation !== 'undefined' && !isNaN(saturation)
 		const willEditOpacity = typeof opacity !== 'undefined' && !isNaN(opacity)
 		const blurResult = willColorCorrect ? COLOR_CORRECTION_RESULT : BLUR_RESULT
+		const filterUrl = `url(#blur-${id})`
 
 		return (
 			<div
 				className={className}
 				style={{
-					filter: `url(#blur-${id})`,
-					msFilter: `url(#blur-${id})`,
-					WebkitFilter: `url(#blur-${id})`,
+					...style,
+					filter: [filterUrl, filter].filter(Boolean).join(' '),
+					msFilter: [filterUrl, msFilter || filter].filter(Boolean).join(' '),
+					WebkitFilter: [filterUrl, WebkitFilter || filter].filter(Boolean).join(' '),
 				}}
 			>
 				{children}

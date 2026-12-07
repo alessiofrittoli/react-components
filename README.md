@@ -99,6 +99,40 @@ pnpm dev
 
 This will generate unminified output code, sourcemaps and will enable source file watcher.
 
+##### Motion Components development
+
+Motion Components animations work only if builds share the same imported motion library (react-components->apps) and this is not achievable when running `pnpm dev`
+and linking the result in the testing project with `"@alessiofrittoli/react-components": "link:../react-components"`.
+
+To do that you need to leverage pnpm workspace features.
+
+```
+my-workspace
+├── my-project
+├── react-components
+└── pnpm-workspace.yaml
+```
+
+```yaml
+# my-workspace/pnpm-workspace.yaml
+packages:
+  - my-project
+  - react-components
+```
+
+```json
+# my-workspace/my-project/package.json
+{
+  "dependencies": {
+    "@alessiofrittoli/react-components": "workspace:^",
+  }
+}
+```
+
+```bash
+cd my-workspace && pnpm i && pnpm -D my-project dev
+```
+
 ---
 
 #### Production build
@@ -190,13 +224,13 @@ The stylesheet defines a custom `dark` variant that respects `.dark` and system 
 
 Returns the theme context value. It must be called by a component rendered inside `ThemeProvider`.
 
-| Property | Type | Description |
-| --- | --- | --- |
-| `isDarkMode` | `boolean` | Whether dark mode is currently active. |
-| `isDarkOS` | `boolean` | Whether the operating system prefers dark mode. |
-| `toggleDarkMode` | `() => void` | Toggles the active theme. |
-| `enableDarkMode` | `() => void` | Enables dark mode. |
-| `disableDarkMode` | `() => void` | Disables dark mode. |
+| Property          | Type         | Description                                     |
+| ----------------- | ------------ | ----------------------------------------------- |
+| `isDarkMode`      | `boolean`    | Whether dark mode is currently active.          |
+| `isDarkOS`        | `boolean`    | Whether the operating system prefers dark mode. |
+| `toggleDarkMode`  | `() => void` | Toggles the active theme.                       |
+| `enableDarkMode`  | `() => void` | Enables dark mode.                              |
+| `disableDarkMode` | `() => void` | Disables dark mode.                             |
 
 ---
 

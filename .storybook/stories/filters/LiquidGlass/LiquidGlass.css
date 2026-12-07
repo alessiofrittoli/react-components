@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+
+@property --stripe-size {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 20px;
+}
+
+@property --colors-angle {
+	syntax: '<angle>';
+	inherits: false;
+	initial-value: 115deg;
+}
+
+@utility bg-animated-stripes {
+	--colors-angle: 115deg;
+
+	--stripe-size: 20px;
+
+	background:
+		repeating-linear-gradient(38deg, #0000 var(--stripe-size) 40px, #07080cd9 100px 170px),
+		linear-gradient(var(--colors-angle), #1f5ed8, #6d43d6 35%, #d9466f 65%, #d98a20);
+
+	animation:
+		resize-stripes 20s linear infinite alternate,
+		rotate-colors 6s linear infinite;
+}
+
+@keyframes resize-stripes {
+	to {
+		--stripe-size: 90px;
+	}
+}
+
+@keyframes rotate-colors {
+	to {
+		--colors-angle: 475deg; /* initial value + 360 deg */
+	}
+}

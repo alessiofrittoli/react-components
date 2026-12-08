@@ -8,16 +8,24 @@ import type {
 } from '@/filters/LiquidGlass/utils'
 import { useRefractionDisplacementMap } from '@/filters/LiquidGlass/useRefractionDisplacementMap'
 import { memo, useCallback, useId, useImperativeHandle, useMemo, useRef } from 'react'
-import { useResizeObserver, useUpdateEffect } from '@alessiofrittoli/react-hooks'
+import type { HTMLMotionProps, MotionValue, SVGMotionProps } from 'motion/react'
+import { useResizeObserver } from '@alessiofrittoli/react-hooks'
+import { m, useMotionValue, useTransform } from 'motion/react'
 import { formatFilters } from '@/filters/LiquidGlass/utils'
 import type { Omit } from '@alessiofrittoli/type-utils'
-import { m, type HTMLMotionProps } from 'motion/react'
 
 export type { PreProcessing, PostProcessing } from '@/filters/LiquidGlass/utils'
 
 export interface LiquidGlassAPI {
+	/**
+	 * Render a new displacement map with the given parameters.
+	 *
+	 */
 	renderDisplacementMap: (params?: Partial<DrawDisplacementMapBaseParams>) => void
 }
+
+type FeDisplacementMapProps = SVGMotionProps<SVGFEDisplacementMapElement>
+type FEGaussianBlurProps = SVGMotionProps<SVGFEGaussianBlurElement>
 
 export interface LiquidGlassProps extends React.PropsWithChildren<
 	Omit<HTMLMotionProps<'div'>, 'ref' | 'children'>
@@ -28,7 +36,7 @@ export interface LiquidGlassProps extends React.PropsWithChildren<
 	 *
 	 * @default 72
 	 */
-	strength?: number
+	distortion?: number | MotionValue<number>
 	/**
 	 * Defines how refraction get spread inside the element.
 	 *
@@ -40,7 +48,7 @@ export interface LiquidGlassProps extends React.PropsWithChildren<
 	 *
 	 * @default 12
 	 */
-	dispersion?: number
+	dispersion?: number | MotionValue<number>
 	/**
 	 * Defines displacement map scale-up rendering.
 	 *
@@ -53,6 +61,12 @@ export interface LiquidGlassProps extends React.PropsWithChildren<
 	 */
 	borderRadius?: number
 	/**
+	 * Defines displacement map blur.
+	 *
+	 * @default 1.2
+	 */
+	displacementBlur?: FEGaussianBlurProps['stdDeviation']
+	/**
 	 * An object defining backdrop pre-processing filters (applied before liquid-glass filter).
 	 *
 	 */
@@ -62,8 +76,19 @@ export interface LiquidGlassProps extends React.PropsWithChildren<
 	 *
 	 */
 	postProcessing?: PostProcessing
+	feGaussianBlurProps?: FEGaussianBlurProps
 	onDisplacementMapRender?: (data: DrawDisplacementMap) => void
 }
+
+const getDistortion = ({
+	distortion,
+	dispersion,
+	multiplier = 1,
+}: {
+	distortion: number
+	dispersion: number
+	multiplier?: number
+}) => (dispersion <= 0 ? distortion : distortion * (1 + (dispersion / 100) * multiplier))
 
 /**
  * [Examples](https://codeboss.app/tools/liquid-glass)
@@ -71,29 +96,50 @@ export interface LiquidGlassProps extends React.PropsWithChildren<
 export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 	({
 		ref,
-		strength: initialStrength = 72,
+		distortion: initialDistortion = 72,
 		bezel: initialBezel = 26,
-		dispersion = 12,
+		dispersion: initialDispersion = 12,
 		scale: initialScale = 1,
 		borderRadius: radius = 0,
+		displacementBlur = 1.2,
 		className,
 		transition,
 		preProcessing,
 		postProcessing,
 		style: { backdropFilter, ...style } = {},
 		children,
+		feGaussianBlurProps,
 		onDisplacementMapRender,
 		...props
 	}) => {
-		console.count('Render LiquidGlass')
-
 		const filterId = useId()
 
 		const wrapperRef = useRef<HTMLDivElement>(null)
 		const filterRef = useRef<SVGFilterElement>(null)
 		const refractionImageRef = useRef<SVGFEImageElement>(null)
 
-		const strength = useMemo(() => Math.max(0, initialStrength), [initialStrength])
+		const motionDistortion = useMotionValue<number>(
+			typeof initialDistortion === 'number' ? initialDistortion : initialDistortion.get(),
+		)
+		const distortion = typeof initialDistortion === 'number' ? motionDistortion : initialDistortion
+
+		const motionDispersion = useMotionValue<number>(
+			typeof initialDispersion === 'number' ? initialDispersion : initialDispersion.get(),
+		)
+		const dispersion = typeof initialDispersion === 'number' ? motionDispersion : initialDispersion
+
+		// this could have a single control for green channel distortion
+		const gChDistortion = useTransform<number, number>(
+			[distortion, dispersion],
+			([distortion, dispersion]) => getDistortion({ distortion, dispersion, multiplier: 1 }),
+		)
+
+		// this could have a single control for blue channel distortion
+		const bChDistortion = useTransform<number, number>(
+			[distortion, dispersion],
+			([distortion, dispersion]) => getDistortion({ distortion, dispersion, multiplier: 2 }),
+		)
+
 		const bezel = useMemo(() => Math.max(0, initialBezel), [initialBezel])
 		const scale = useMemo(() => Math.max(1, initialScale), [initialScale])
 
@@ -227,88 +273,63 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 								result='refractionMap'
 							/>
 							<m.feGaussianBlur
-								in='refractionMap'
-								initial={{
-									stdDeviation: 1,
-								}}
-								animate={{
-									stdDeviation: 1.2,
-								}}
-								exit={{
-									stdDeviation: 10,
-								}}
+								stdDeviation={displacementBlur}
 								transition={transition}
 								edgeMode='duplicate'
+								{...feGaussianBlurProps}
+								in='refractionMap'
 								result='map'
 							/>
-							{/* Red channel - kept as unique channel when no dispersion is given */}
+							{/* Red channel */}
 							<m.feDisplacementMap
 								in='SourceGraphic'
 								in2='map'
-								initial={{
-									attrScale: 0,
-								}}
-								animate={{
-									attrScale: strength,
-								}}
-								exit={{
-									attrScale: 0,
-								}}
+								scale={distortion}
 								transition={transition}
 								xChannelSelector='R'
 								yChannelSelector='G'
 								result='dr'
 							/>
-							{dispersion > 0 && (
-								<>
-									{/* Red channel */}
-									<feColorMatrix
-										in='dr'
-										type='matrix'
-										values='1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'
-										result='r'
-									/>
-									{/* Green channel */}
-									<feDisplacementMap
-										in='SourceGraphic'
-										in2='map'
-										scale={strength * (1 + (dispersion / 100) * 1)}
-										xChannelSelector='R'
-										yChannelSelector='G'
-										result='dg'
-									/>
-									<feColorMatrix
-										in='dg'
-										type='matrix'
-										values='0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0'
-										result='g'
-									/>
-									{/* Blue channel */}
-									<feDisplacementMap
-										in='SourceGraphic'
-										in2='map'
-										scale={strength * (1 + (dispersion / 100) * 2)}
-										xChannelSelector='R'
-										yChannelSelector='G'
-										result='db'
-									/>
-									<feColorMatrix
-										in='db'
-										type='matrix'
-										values='0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0'
-										result='b'
-									/>
-									<feComposite
-										in='r'
-										in2='g'
-										operator='arithmetic'
-										k2='1'
-										k3='1'
-										result='rg'
-									/>
-									<feComposite in='rg' in2='b' operator='arithmetic' k2='1' k3='1' />
-								</>
-							)}
+							<feColorMatrix
+								in='dr'
+								type='matrix'
+								values='1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'
+								result='r'
+							/>
+							<m.feDisplacementMap
+								in='SourceGraphic'
+								in2='map'
+								scale={gChDistortion}
+								xChannelSelector='R'
+								yChannelSelector='G'
+								result='dg'
+							/>
+							{/* Green channel */}
+							<feColorMatrix
+								in='dg'
+								type='matrix'
+								values='0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0'
+								result='g'
+							/>
+							{/* Blue channel */}
+							<m.feDisplacementMap
+								in='SourceGraphic'
+								in2='map'
+								scale={bChDistortion}
+								xChannelSelector='R'
+								yChannelSelector='G'
+								result='db'
+							/>
+							<feColorMatrix
+								in='db'
+								type='matrix'
+								values='0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0'
+								result='b'
+							/>
+							{/* merge R and G */}
+							<feComposite in='r' in2='g' operator='arithmetic' k2='1' k3='1' result='rg' />
+							{/* merge RG and B */}
+							<feComposite in='rg' in2='b' operator='arithmetic' k2='1' k3='1' />
 						</filter>
 					</defs>
 				</svg>

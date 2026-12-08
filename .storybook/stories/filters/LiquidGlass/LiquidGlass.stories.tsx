@@ -73,7 +73,7 @@ const meta = {
 	},
 	argTypes: {
 		// Refraction
-		strength: {
+		distortion: {
 			description: 'Defines how refraction distortion affects underlying graphics.',
 			type: 'number',
 			control: {
@@ -604,36 +604,92 @@ const meta = {
 							</LiquidGlass>
 						</m.div>
 					</AnimatePresence>
-					<input
-						type='range'
-						min={0}
-						max={500}
-						step={0.1}
-						defaultValue={storyDistortionInitial}
-						onChange={event => {
-							motionDistortion.set(Number(event.target.value))
-						}}
-					/>
-					<input
-						type='range'
-						min={0}
-						max={200}
-						step={0.1}
-						defaultValue={storyDispersionInitial}
-						onChange={event => {
-							motionDispersion.set(Number(event.target.value))
-						}}
-					/>
-					<input
-						type='range'
-						min={0}
-						max={10}
-						step={0.1}
-						defaultValue={storyDisplacementBlurInitial}
-						onChange={event => {
-							displacementBlur.set(Number(event.target.value))
-						}}
-					/>
+				</div>
+				<div className='p-10 flex items-center justify-center flex-col gap-4'>
+					<h1 className='opacity-50'>Motion value controls</h1>
+					<div className='flex flex-col'>
+						<label>Distortion</label>
+						<div className='flex items-center gap-2'>
+							<input
+								type='range'
+								min={0}
+								max={500}
+								step={0.1}
+								defaultValue={storyDistortionInitial}
+								onChange={event => {
+									const value = Number(event.target.value)
+									motionDistortion.set(value)
+
+									const preview = event.target.parentNode?.querySelector(
+										'.value-preview',
+									) as HTMLSpanElement | null
+
+									if (!preview) {
+										return
+									}
+
+									preview.innerText = value.toString()
+								}}
+							/>
+							<span className='value-preview opacity-50 text-sm'>{storyDistortionInitial}</span>
+						</div>
+					</div>
+					<div className='flex flex-col'>
+						<label>RGB Dispersion</label>
+						<div className='flex items-center gap-2'>
+							<input
+								type='range'
+								min={0}
+								max={200}
+								step={0.1}
+								defaultValue={storyDispersionInitial}
+								onChange={event => {
+									const value = Number(event.target.value)
+									motionDispersion.set(value)
+
+									const preview = event.target.parentNode?.querySelector(
+										'.value-preview',
+									) as HTMLSpanElement | null
+
+									if (!preview) {
+										return
+									}
+
+									preview.innerText = value.toString()
+								}}
+							/>
+							<span className='value-preview opacity-50 text-sm'>{storyDispersionInitial}</span>
+						</div>
+					</div>
+					<div className='flex flex-col'>
+						<label>Displacement blur</label>
+						<div className='flex items-center gap-2'>
+							<input
+								type='range'
+								min={0}
+								max={10}
+								step={0.1}
+								defaultValue={storyDisplacementBlurInitial}
+								onChange={event => {
+									const value = Number(event.target.value)
+									displacementBlur.set(value)
+
+									const preview = event.target.parentNode?.querySelector(
+										'.value-preview',
+									) as HTMLSpanElement | null
+
+									if (!preview) {
+										return
+									}
+
+									preview.innerText = value.toString()
+								}}
+							/>
+							<span className='value-preview opacity-50 text-sm'>
+								{storyDisplacementBlurInitial}
+							</span>
+						</div>
+					</div>
 				</div>
 				<div className='p-10 flex items-center justify-center flex-col gap-4'>
 					<h1 className='opacity-50'>Rendered displacement map</h1>

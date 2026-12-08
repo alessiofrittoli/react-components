@@ -33,6 +33,12 @@ interface CreateDisplacementImageDataParams extends Pick<DrawDisplacementMapBase
 	 *
 	 */
 	canvas?: HTMLCanvasElement
+	/**
+	 * A previously created `ImageData` that can be re-used for 2D rendering.
+	 *
+	 * This helps rendering to be way more responsive.
+	 */
+	image?: ImageData
 }
 
 interface CreateImageDataResult {
@@ -47,14 +53,16 @@ interface CreateImageDataResult {
 	 */
 	context: CanvasRenderingContext2D
 	/**
-	 * The newly created `ImageData`.
+	 * The previously or newly created `ImageData`.
 	 *
 	 */
 	image: ImageData
 }
 
 export const createImageData = (params: CreateDisplacementImageDataParams): CreateImageDataResult => {
-	const { width, height, canvas = document.createElement('canvas') } = params
+	const { width, height, canvas = document.createElement('canvas'), image: _image } = params
+
+	const sizesChanged = canvas.width !== width || canvas.height !== height
 
 	canvas.width = width
 	canvas.height = height
@@ -65,7 +73,8 @@ export const createImageData = (params: CreateDisplacementImageDataParams): Crea
 		throw new Error('2d context not available.')
 	}
 
-	const image = context.createImageData(width, height)
+	const createNewImageData = sizesChanged || !_image
+	const image = !createNewImageData ? _image : context.createImageData(width, height)
 
 	return { canvas, context, image }
 }
@@ -93,8 +102,11 @@ interface SDFParams {
 	r: number
 }
 
-// todo: document what this function does.
-// todo: give to this function a meaningful name
+/**
+ * Signed Distance Function.
+ *
+ * Get rounded rectangle Signed Distance.
+ */
 const sdf = ({ cx, cy, hx, hy, r }: SDFParams): number => {
 	const radius = Math.min(r, hx, hy)
 	const qx = Math.abs(cx - hx) - (hx - radius)
@@ -105,20 +117,25 @@ const sdf = ({ cx, cy, hx, hy, r }: SDFParams): number => {
 
 export type DrawDisplacementMapParams = CreateDisplacementImageDataParams & DrawDisplacementMapBaseParams
 
-export interface DrawStandardLiquidGlassDisplacementMapResult {
+export interface DrawDisplacementMap {
 	canvas: HTMLCanvasElement
 	context: CanvasRenderingContext2D
 	image: ImageData
 }
 
+const MAX_SCALE = 3
+
 export const drawStandardLiquidGlassDisplacementMap = (
 	params: DrawDisplacementMapParams,
-): DrawStandardLiquidGlassDisplacementMapResult => {
-	const { width: _width, height: _height, radius: _radius = 0, scale = 1, bezel = 26 } = params
+): DrawDisplacementMap => {
+	const { width: _width, height: _height, radius: _radius = 0, scale = 1, bezel: _bezel = 26 } = params
 
-	const width = Math.ceil(_width * scale)
-	const height = Math.ceil(_height * scale)
-	const radius = Math.ceil(_radius * scale)
+	const safeScale = Math.min(MAX_SCALE, scale)
+
+	const width = Math.ceil(_width * safeScale)
+	const height = Math.ceil(_height * safeScale)
+	const radius = Math.ceil(_radius * safeScale)
+	const bezel = Math.ceil(_bezel * safeScale)
 
 	const { canvas, context, image } = createImageData({ ...params, width, height })
 
@@ -126,11 +143,17 @@ export const drawStandardLiquidGlassDisplacementMap = (
 	const hx = width / 2
 	const hy = height / 2
 
+	// Y-axis pass
 	for (let y = 0; y < height; y++) {
+		// X-axis pass
 		for (let x = 0; x < width; x++) {
 			const cx = x + 0.5
 			const cy = y + 0.5
 
+			/**
+			 * Indicats how the current pixel is "inside" the rendering matrix.
+			 *
+			 */
 			const depth = -sdf({ cx, cy, hx, hy, r: radius })
 
 			let red = 128
@@ -144,18 +167,24 @@ export const drawStandardLiquidGlassDisplacementMap = (
 
 				const len = Math.hypot(gx, gy) || 1
 				const t = 1 - depth / bezel
-				const m = 1 - Math.sqrt(1 - t * t) // circular bezel profile
+				/**
+				 * Displacement intensity.
+				 *
+				 */
+				const intensity = 1 - Math.sqrt(1 - t * t) // circular bezel profile
+				// const intensity = t * t * t * t * (3 - 2 * t) // curva smoothstep - effetto più "bold"
 
-				red = 128 - (gx / len) * m * 127
-				green = 128 - (gy / len) * m * 127
+				// next formula - 128 - {axis}Direction * intensity * 127
+				red = 128 - (gx / len) * intensity * 127
+				green = 128 - (gy / len) * intensity * 127
 			}
 
 			const i = (y * width + x) * 4
 
-			px[i] = red
-			px[i + 1] = green
-			px[i + 2] = 128
-			px[i + 3] = 255
+			px[i] = red // red channel
+			px[i + 1] = green // green channel
+			px[i + 2] = 128 // neutral channel (no displacement)
+			px[i + 3] = 255 // alpha channel (0 transparent -> 255 full opacity)
 		}
 	}
 
@@ -164,7 +193,7 @@ export const drawStandardLiquidGlassDisplacementMap = (
 	return { canvas, context, image }
 }
 
-type Filter =
+export type Filter =
 	| 'blur'
 	| 'brightness'
 	| 'contrast'
@@ -186,6 +215,9 @@ export const formatFilters = (...args: (Processing | Processing[] | undefined)[]
 	const entries = args.filter(Boolean).flat() as Processing[]
 
 	return entries
-		.map(entry => Array.from(Object.entries(entry)).map(([filter, value]) => `${filter}(${value})`))
+		.map(entry =>
+			Array.from(Object.entries(entry)).map(([filter, value]) => value && `${filter}(${value})`),
+		)
+		.filter(Boolean)
 		.flat()
 }

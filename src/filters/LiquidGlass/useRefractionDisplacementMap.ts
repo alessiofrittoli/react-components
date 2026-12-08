@@ -15,9 +15,11 @@ export const useRefractionDisplacementMap = (params: Partial<DrawDisplacementMap
 		height: initialHeight = 0,
 		bezel: initialBezel = 26,
 		radius: initialRadius = 0,
+		scale: initialScale = 1,
 	} = params
 
 	const canvasRef = useRef<HTMLCanvasElement>(null)
+	const imageDataRef = useRef<ImageData>(null)
 
 	const draw = useCallback(
 		(params: Partial<DrawDisplacementMapBaseParams> = {}) => {
@@ -26,21 +28,27 @@ export const useRefractionDisplacementMap = (params: Partial<DrawDisplacementMap
 				height = initialHeight,
 				radius = initialRadius,
 				bezel = initialBezel,
+				scale = initialScale,
 			} = params
 
-			const { canvas } = drawStandardLiquidGlassDisplacementMap({
+			const result = drawStandardLiquidGlassDisplacementMap({
 				width,
 				height,
 				radius,
 				bezel,
+				scale,
 				canvas: canvasRef.current || undefined,
+				image: imageDataRef.current || undefined,
 			})
 
-			canvasRef.current = canvas
+			const { canvas, image } = result
 
-			return canvas.toDataURL()
+			canvasRef.current = canvas
+			imageDataRef.current = image
+
+			return result
 		},
-		[initialBezel, initialHeight, initialRadius, initialWidth],
+		[initialBezel, initialHeight, initialRadius, initialWidth, initialScale],
 	)
 
 	return draw

@@ -265,18 +265,18 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 						<filter
 							ref={filterRef}
 							id={filterId}
+							x={0}
+							y={0}
 							filterUnits='userSpaceOnUse'
 							primitiveUnits='userSpaceOnUse'
 							colorInterpolation='sRGB'
 							colorInterpolationFilters='sRGB'
-							x='0'
-							y='0'
 						>
 							<feImage
+								x={0}
+								y={0}
 								ref={refractionImageRef}
 								href={customDisplacementMap}
-								x='0'
-								y='0'
 								preserveAspectRatio='none'
 								result='refractionMap'
 							/>

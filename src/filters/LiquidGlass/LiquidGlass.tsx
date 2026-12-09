@@ -1,26 +1,43 @@
 'use client'
 
-import {
-	useRefractionDisplacementMap,
-	type UseRefractionDisplacementMapParams,
-} from '@/filters/LiquidGlass/useRefractionDisplacementMap'
 import type {
+	DisplacementDrawFunction,
 	DrawDisplacementMap,
 	DrawDisplacementMapBaseParams,
-	PostProcessing,
-	PreProcessing,
-} from '@/filters/LiquidGlass/utils'
+} from '@/filters/LiquidGlass/utils/displacementMap'
+import type { PostProcessing, PreProcessing } from '@/filters/LiquidGlass/utils/cssFilters'
 import { memo, useCallback, useId, useImperativeHandle, useMemo, useRef } from 'react'
-// import type { SVGMotionProps } from 'motion/react'
+import { useDisplacementMap } from '@/filters/LiquidGlass/useDisplacementMap'
+import { formatCssFilters } from '@/filters/LiquidGlass/utils/cssFilters'
 import { useResizeObserver } from '@alessiofrittoli/react-hooks'
 import type { HTMLMotionProps, MotionValue } from 'motion/react'
 import { m, useMotionValue, useTransform } from 'motion/react'
-import { formatFilters } from '@/filters/LiquidGlass/utils'
 import type { Omit } from '@alessiofrittoli/type-utils'
 
-export type { PreProcessing, PostProcessing } from '@/filters/LiquidGlass/utils'
+export type { PreProcessing, PostProcessing } from '@/filters/LiquidGlass/utils/cssFilters'
+export type { DisplacementDrawFunction } from '@/filters/LiquidGlass/utils/displacementMap'
+
+const getDistortion = ({
+	distortion,
+	dispersion,
+	multiplier = 1,
+}: {
+	distortion: number
+	dispersion: number
+	multiplier?: number
+}): number => (dispersion <= 0 ? distortion : distortion * (1 + (dispersion / 100) * multiplier))
 
 export interface LiquidGlassAPI {
+	/**
+	 * A motion value to define how refraction distortion affects underlying graphics.
+	 *
+	 */
+	distortion: MotionValue<number>
+	/**
+	 * A motion value to define how chromatic aberration affects the underlying graphics.
+	 *
+	 */
+	dispersion: MotionValue<number>
 	/**
 	 * Render a new displacement map with the given parameters.
 	 *
@@ -28,13 +45,9 @@ export interface LiquidGlassAPI {
 	renderDisplacementMap: (params?: Partial<DrawDisplacementMapBaseParams>) => void
 }
 
-// type FeDisplacementMapProps = SVGMotionProps<SVGFEDisplacementMapElement>
-// type FEGaussianBlurProps = SVGMotionProps<SVGFEGaussianBlurElement>
-
-export interface LiquidGlassProps
-	extends
-		React.PropsWithChildren<Omit<HTMLMotionProps<'div'>, 'ref' | 'children'>>,
-		Pick<UseRefractionDisplacementMapParams, 'drawFunction'> {
+export interface LiquidGlassProps extends React.PropsWithChildren<
+	Omit<HTMLMotionProps<'div'>, 'ref' | 'children'>
+> {
 	ref?: React.RefObject<LiquidGlassAPI | null>
 	/**
 	 * Defines how refraction distortion affects underlying graphics.
@@ -85,17 +98,12 @@ export interface LiquidGlassProps
 	 *
 	 */
 	onDisplacementMapRender?: (data: DrawDisplacementMap) => void
+	/**
+	 * A custom function used to render the displacement map.
+	 *
+	 */
+	drawDisplacement?: DisplacementDrawFunction
 }
-
-const getDistortion = ({
-	distortion,
-	dispersion,
-	multiplier = 1,
-}: {
-	distortion: number
-	dispersion: number
-	multiplier?: number
-}): number => (dispersion <= 0 ? distortion : distortion * (1 + (dispersion / 100) * multiplier))
 
 /**
  * [Examples](https://codeboss.app/tools/liquid-glass)
@@ -115,7 +123,7 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 		style: { backdropFilter, ...style } = {},
 		children,
 		displacementMap: customDisplacementMap,
-		drawFunction,
+		drawDisplacement: drawFunction,
 		onDisplacementMapRender,
 		...props
 	}) => {
@@ -152,22 +160,7 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 
 		const lastDrawParams = useRef<Partial<DrawDisplacementMapBaseParams>>({ bezel, scale, radius })
 
-		const draw = useRefractionDisplacementMap({ drawFunction })
-
-		// const setRef = useCallback(
-		// 	(node: HTMLDivElement | null) => {
-		// 		wrapperRef.current = node
-
-		// 		if (typeof ref === 'function') {
-		// 			return ref(node)
-		// 		}
-
-		// 		if (ref) {
-		// 			ref.current = node
-		// 		}
-		// 	},
-		// 	[ref],
-		// )
+		const draw = useDisplacementMap({ drawFunction })
 
 		const updateRender = useCallback(
 			(params: Partial<DrawDisplacementMapBaseParams> = lastDrawParams.current) => {
@@ -234,7 +227,7 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 		const cssFilter = useMemo(
 			() =>
 				[
-					...formatFilters(
+					...formatCssFilters(
 						preProcessing,
 						{
 							url: `#${filterId}`,
@@ -249,6 +242,8 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 		)
 
 		useImperativeHandle<LiquidGlassAPI, LiquidGlassAPI>(ref, () => ({
+			distortion,
+			dispersion,
 			renderDisplacementMap: updateRender,
 		}))
 

@@ -1,9 +1,9 @@
-import {
-	drawDisplacementMap,
-	type DrawDisplacementMap,
-	type DrawDisplacementMapBaseParams,
-	type DrawDisplacementMapParams,
-} from './utils'
+import type {
+	DrawDisplacementMap,
+	DrawDisplacementMapBaseParams,
+	DrawDisplacementMapParams,
+} from '@/filters/LiquidGlass/utils/displacementMap'
+import { drawDisplacementMap } from '@/filters/LiquidGlass/utils/displacementMap'
 import { useCallback, useRef } from 'react'
 
 type DrawHandler = (params?: Partial<DrawDisplacementMapBaseParams>) => DrawDisplacementMap
@@ -12,17 +12,7 @@ export type UseRefractionDisplacementMapParams = Partial<
 	DrawDisplacementMapBaseParams & Pick<DrawDisplacementMapParams, 'drawFunction'>
 >
 
-/**
- *
- * @param width The rendered image width in pixels.
- * @param height The rendered image height in pixels.
- * @param radius The rendered image border radius.
- * @param bezel The edge spread.
- * @returns
- */
-export const useRefractionDisplacementMap = (
-	params: Partial<DrawDisplacementMapBaseParams & Pick<DrawDisplacementMapParams, 'drawFunction'>> = {},
-): DrawHandler => {
+export const useDisplacementMap = (params: UseRefractionDisplacementMapParams = {}): DrawHandler => {
 	const {
 		width: initialWidth = 0,
 		height: initialHeight = 0,

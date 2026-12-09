@@ -1,24 +1,26 @@
 'use client'
 
-import type { LiquidGlassProps, PostProcessing, PreProcessing } from '@/filters/LiquidGlass/LiquidGlass'
-import { LiquidGlass, LiquidGlassAPI } from '@/filters/LiquidGlass/LiquidGlass'
-import { AnimatePresence, m, useMotionValue, useTransform } from 'motion/react'
+import type {
+	LiquidGlassProps,
+	PostProcessing,
+	PreProcessing,
+	LiquidGlassAPI,
+} from '@/filters/LiquidGlass/LiquidGlass'
 import { useCallback, useState } from 'storybook/internal/preview-api'
+import { AnimatePresence, m, useMotionValue } from 'motion/react'
+import { LiquidGlass } from '@/filters/LiquidGlass/LiquidGlass'
 import { useUpdateEffect } from '@alessiofrittoli/react-hooks'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { Omit } from '@alessiofrittoli/type-utils'
-import { useEffect, useMemo, useRef } from 'react'
+import { sdf } from '@/filters/LiquidGlass/utils'
+import { useMemo, useRef } from 'react'
 import { LazyMotion } from '@/motion'
 import './LiquidGlass.css'
 import { cn } from 'cn'
 
-interface LiquidGlassRenderProps extends Omit<
-	LiquidGlassProps,
-	'distortion' | 'dispersion' | 'displacementBlur'
-> {
+interface LiquidGlassRenderProps extends Omit<LiquidGlassProps, 'distortion' | 'dispersion'> {
 	distortion?: number
 	dispersion?: number
-	displacementBlur?: number
 	//
 	previewBackground: string
 	background?: string
@@ -133,6 +135,17 @@ const meta = {
 				},
 			},
 		},
+		displacementMap: {
+			description:
+				'Optional custom displacement map image. Upload an image to replace the generated map.',
+			control: {
+				type: 'file',
+				accept: 'image/*',
+			},
+			table: {
+				category: 'Refraction',
+			},
+		},
 		borderRadius: {
 			description:
 				'The element border-radius in pixels. It is used to correctly render the refraction displacement map.',
@@ -146,21 +159,6 @@ const meta = {
 				category: 'Refraction',
 				defaultValue: {
 					summary: '40',
-				},
-			},
-		},
-		displacementBlur: {
-			type: 'number',
-			control: {
-				type: 'range',
-				min: 0,
-				max: 200,
-				step: 0.1,
-			},
-			table: {
-				category: 'Refraction',
-				defaultValue: {
-					summary: '1.2',
 				},
 			},
 		},
@@ -413,7 +411,6 @@ const meta = {
 		dispersion: storyDispersion,
 		scale,
 		borderRadius: radius,
-		displacementBlur: storyDisplacementBlur,
 		// material
 		background,
 		border,
@@ -439,13 +436,15 @@ const meta = {
 		postopacity,
 		postsaturate,
 		postsepia,
+		//
+		displacementMap,
 		// preview
 		previewBackground,
 		...props
 	}) {
 		const liquidGlass = useRef<LiquidGlassAPI>(null)
 
-		const [displacementMap, setDisplacementMap] = useState('')
+		const [renderedDisplacementMap, setRenderedDisplacementMap] = useState<string | undefined>('')
 		const [isDragging, setIsDragging] = useState(false)
 
 		const animatedStripes = previewBackground === 'bg-animated-stripes'
@@ -517,11 +516,9 @@ const meta = {
 
 		const storyDistortionInitial = storyDistortion ?? 72
 		const storyDispersionInitial = storyDispersion ?? 12
-		const storyDisplacementBlurInitial = storyDisplacementBlur ?? 1.2
 
 		const motionDistortion = useMotionValue(storyDistortionInitial)
 		const motionDispersion = useMotionValue(storyDispersionInitial)
-		const displacementBlur = useMotionValue(storyDisplacementBlurInitial)
 
 		/**
 		 * Re-Draw Displacement Map when one of the values in deps array changes.
@@ -546,14 +543,6 @@ const meta = {
 
 			motionDispersion.set(storyDispersion)
 		}, [motionDispersion, storyDispersion])
-
-		useUpdateEffect(() => {
-			if (typeof storyDisplacementBlur !== 'number') {
-				return
-			}
-
-			displacementBlur.set(storyDisplacementBlur)
-		}, [displacementBlur, storyDisplacementBlur])
 
 		return (
 			<div className='flex flex-col'>
@@ -585,10 +574,65 @@ const meta = {
 								distortion={motionDistortion}
 								dispersion={motionDispersion}
 								borderRadius={radius}
-								displacementBlur={displacementBlur}
+								displacementMap={displacementMap}
 								className='w-110 max-w-full aspect-video z-1'
+								drawFunction={useCallback(params => {
+									const { data: px, width, height, radius = 0, bezel = 26 } = params
+
+									const hx = width / 2
+									const hy = height / 2
+
+									// Y-axis pass
+									for (let y = 0; y < height; y++) {
+										// X-axis pass
+										for (let x = 0; x < width; x++) {
+											const cx = x + 0.5
+											const cy = y + 0.5
+
+											/**
+											 * Indicats how the current pixel is "inside" the rendering matrix.
+											 *
+											 */
+											const depth = -sdf({ cx, cy, hx, hy, r: radius })
+
+											let red = 128
+											let green = 128
+
+											if (depth > 0 && depth < bezel) {
+												const gx =
+													sdf({ cx: cx + 1, cy, hx, hy, r: radius }) -
+													sdf({ cx: cx - 1, cy, hx, hy, r: radius })
+												const gy =
+													sdf({ cx, cy: cy + 1, hx, hy, r: radius }) -
+													sdf({ cx, cy: cy - 1, hx, hy, r: radius })
+
+												const len = Math.hypot(gx, gy) || 1
+												const t = 1 - depth / bezel
+												/**
+												 * Displacement intensity.
+												 *
+												 */
+												// const intensity = 1 - Math.sqrt(1 - t * t) // circular bezel profile
+												const intensity = t * t * t * t * (3 - 2 * t) // curva smoothstep - effetto più "bold"
+
+												// next formula - 128 - {axis}Direction * intensity * 127
+												red = 128 - (gx / len) * intensity * 127
+												green = 128 - (gy / len) * intensity * 127
+											}
+
+											const i = (y * width + x) * 4
+
+											px[i] = red // red channel
+											px[i + 1] = green // green channel
+											px[i + 2] = 128 // neutral channel (no displacement)
+											px[i + 3] = 255 // alpha channel (0 transparent -> 255 full opacity)
+										}
+									}
+
+									return px
+								}, [])}
 								onDisplacementMapRender={useCallback(({ canvas }) => {
-									setDisplacementMap(canvas.toDataURL())
+									setRenderedDisplacementMap(canvas.toDataURL())
 								}, [])}
 								style={useMemo(
 									() => ({
@@ -661,41 +705,12 @@ const meta = {
 							<span className='value-preview opacity-50 text-sm'>{storyDispersionInitial}</span>
 						</div>
 					</div>
-					<div className='flex flex-col'>
-						<label>Displacement blur</label>
-						<div className='flex items-center gap-2'>
-							<input
-								type='range'
-								min={0}
-								max={10}
-								step={0.1}
-								defaultValue={storyDisplacementBlurInitial}
-								onChange={event => {
-									const value = Number(event.target.value)
-									displacementBlur.set(value)
-
-									const preview = event.target.parentNode?.querySelector(
-										'.value-preview',
-									) as HTMLSpanElement | null
-
-									if (!preview) {
-										return
-									}
-
-									preview.innerText = value.toString()
-								}}
-							/>
-							<span className='value-preview opacity-50 text-sm'>
-								{storyDisplacementBlurInitial}
-							</span>
-						</div>
-					</div>
 				</div>
 				<div className='p-10 flex items-center justify-center flex-col gap-4'>
 					<h1 className='opacity-50'>Rendered displacement map</h1>
-					{displacementMap ? (
+					{displacementMap || renderedDisplacementMap ? (
 						<img
-							src={displacementMap}
+							src={displacementMap || renderedDisplacementMap}
 							className='w-110 max-w-full'
 							style={{ borderRadius: radius }}
 						/>
@@ -722,7 +737,6 @@ export const ClearGlass: Story = {
 		dispersion: 12,
 		scale: 1,
 		borderRadius: 40,
-		displacementBlur: 1.2,
 	},
 }
 
@@ -733,12 +747,23 @@ export const FrostedGlass: Story = {
 		dispersion: 70,
 		scale: 1,
 		borderRadius: 40,
-		displacementBlur: 1.2,
 		//
 		background: 'rgba(255, 255, 255, 0.1)',
 		border: 'rgba(255, 255, 255, 0.08)',
 		//
 		preblur: 10,
 		presaturate: 150,
+	},
+}
+
+export const CustomDisplacementMap: Story = {
+	args: {
+		distortion: 72,
+		bezel: 26,
+		dispersion: 12,
+		scale: 1,
+		borderRadius: 40,
+		//
+		displacementMap: '/images/liquid-glass-displacement.svg',
 	},
 }

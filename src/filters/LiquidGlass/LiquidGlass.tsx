@@ -1,15 +1,19 @@
 'use client'
 
+import {
+	useRefractionDisplacementMap,
+	type UseRefractionDisplacementMapParams,
+} from '@/filters/LiquidGlass/useRefractionDisplacementMap'
 import type {
 	DrawDisplacementMap,
 	DrawDisplacementMapBaseParams,
 	PostProcessing,
 	PreProcessing,
 } from '@/filters/LiquidGlass/utils'
-import { useRefractionDisplacementMap } from '@/filters/LiquidGlass/useRefractionDisplacementMap'
 import { memo, useCallback, useId, useImperativeHandle, useMemo, useRef } from 'react'
-import type { HTMLMotionProps, MotionValue, SVGMotionProps } from 'motion/react'
+// import type { SVGMotionProps } from 'motion/react'
 import { useResizeObserver } from '@alessiofrittoli/react-hooks'
+import type { HTMLMotionProps, MotionValue } from 'motion/react'
 import { m, useMotionValue, useTransform } from 'motion/react'
 import { formatFilters } from '@/filters/LiquidGlass/utils'
 import type { Omit } from '@alessiofrittoli/type-utils'
@@ -24,12 +28,13 @@ export interface LiquidGlassAPI {
 	renderDisplacementMap: (params?: Partial<DrawDisplacementMapBaseParams>) => void
 }
 
-type FeDisplacementMapProps = SVGMotionProps<SVGFEDisplacementMapElement>
-type FEGaussianBlurProps = SVGMotionProps<SVGFEGaussianBlurElement>
+// type FeDisplacementMapProps = SVGMotionProps<SVGFEDisplacementMapElement>
+// type FEGaussianBlurProps = SVGMotionProps<SVGFEGaussianBlurElement>
 
-export interface LiquidGlassProps extends React.PropsWithChildren<
-	Omit<HTMLMotionProps<'div'>, 'ref' | 'children'>
-> {
+export interface LiquidGlassProps
+	extends
+		React.PropsWithChildren<Omit<HTMLMotionProps<'div'>, 'ref' | 'children'>>,
+		Pick<UseRefractionDisplacementMapParams, 'drawFunction'> {
 	ref?: React.RefObject<LiquidGlassAPI | null>
 	/**
 	 * Defines how refraction distortion affects underlying graphics.
@@ -61,12 +66,6 @@ export interface LiquidGlassProps extends React.PropsWithChildren<
 	 */
 	borderRadius?: number
 	/**
-	 * Defines displacement map blur.
-	 *
-	 * @default 1.2
-	 */
-	displacementBlur?: FEGaussianBlurProps['stdDeviation']
-	/**
 	 * An object defining backdrop pre-processing filters (applied before liquid-glass filter).
 	 *
 	 */
@@ -76,7 +75,15 @@ export interface LiquidGlassProps extends React.PropsWithChildren<
 	 *
 	 */
 	postProcessing?: PostProcessing
-	feGaussianBlurProps?: FEGaussianBlurProps
+	/**
+	 * A custom displacement map image URL or data URL. When provided, it replaces the generated map.
+	 *
+	 */
+	displacementMap?: string
+	/**
+	 * A custom callback executed when a new displacement map get rendered.
+	 *
+	 */
 	onDisplacementMapRender?: (data: DrawDisplacementMap) => void
 }
 
@@ -88,7 +95,7 @@ const getDistortion = ({
 	distortion: number
 	dispersion: number
 	multiplier?: number
-}) => (dispersion <= 0 ? distortion : distortion * (1 + (dispersion / 100) * multiplier))
+}): number => (dispersion <= 0 ? distortion : distortion * (1 + (dispersion / 100) * multiplier))
 
 /**
  * [Examples](https://codeboss.app/tools/liquid-glass)
@@ -101,14 +108,14 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 		dispersion: initialDispersion = 12,
 		scale: initialScale = 1,
 		borderRadius: radius = 0,
-		displacementBlur = 1.2,
 		className,
 		transition,
 		preProcessing,
 		postProcessing,
 		style: { backdropFilter, ...style } = {},
 		children,
-		feGaussianBlurProps,
+		displacementMap: customDisplacementMap,
+		drawFunction,
 		onDisplacementMapRender,
 		...props
 	}) => {
@@ -145,7 +152,7 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 
 		const lastDrawParams = useRef<Partial<DrawDisplacementMapBaseParams>>({ bezel, scale, radius })
 
-		const draw = useRefractionDisplacementMap()
+		const draw = useRefractionDisplacementMap({ drawFunction })
 
 		// const setRef = useCallback(
 		// 	(node: HTMLDivElement | null) => {
@@ -187,16 +194,21 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 				filterRef.current.setAttribute('width', width.toString())
 				filterRef.current.setAttribute('height', height.toString())
 
+				refractionImageRef.current.setAttribute('width', width.toString())
+				refractionImageRef.current.setAttribute('height', height.toString())
+
+				if (customDisplacementMap) {
+					return
+				}
+
 				const result = draw(drawParams)
 				const imageUrl = result.canvas.toDataURL()
 
 				refractionImageRef.current.setAttribute('href', imageUrl)
-				refractionImageRef.current.setAttribute('width', width.toString())
-				refractionImageRef.current.setAttribute('height', height.toString())
 
 				onDisplacementMapRender?.(result)
 			},
-			[draw, onDisplacementMapRender],
+			[customDisplacementMap, draw, onDisplacementMapRender],
 		)
 
 		/**
@@ -267,16 +279,15 @@ export const LiquidGlass: React.FC<LiquidGlassProps> = memo(
 						>
 							<feImage
 								ref={refractionImageRef}
+								href={customDisplacementMap}
 								x='0'
 								y='0'
 								preserveAspectRatio='none'
 								result='refractionMap'
 							/>
-							<m.feGaussianBlur
-								stdDeviation={displacementBlur}
-								transition={transition}
+							<feGaussianBlur
+								stdDeviation={1.2}
 								edgeMode='duplicate'
-								{...feGaussianBlurProps}
 								in='refractionMap'
 								result='map'
 							/>

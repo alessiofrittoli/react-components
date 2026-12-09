@@ -1,5 +1,16 @@
-import { drawStandardLiquidGlassDisplacementMap, type DrawDisplacementMapBaseParams } from './utils'
+import {
+	drawDisplacementMap,
+	type DrawDisplacementMap,
+	type DrawDisplacementMapBaseParams,
+	type DrawDisplacementMapParams,
+} from './utils'
 import { useCallback, useRef } from 'react'
+
+type DrawHandler = (params?: Partial<DrawDisplacementMapBaseParams>) => DrawDisplacementMap
+
+export type UseRefractionDisplacementMapParams = Partial<
+	DrawDisplacementMapBaseParams & Pick<DrawDisplacementMapParams, 'drawFunction'>
+>
 
 /**
  *
@@ -9,20 +20,23 @@ import { useCallback, useRef } from 'react'
  * @param bezel The edge spread.
  * @returns
  */
-export const useRefractionDisplacementMap = (params: Partial<DrawDisplacementMapBaseParams> = {}) => {
+export const useRefractionDisplacementMap = (
+	params: Partial<DrawDisplacementMapBaseParams & Pick<DrawDisplacementMapParams, 'drawFunction'>> = {},
+): DrawHandler => {
 	const {
 		width: initialWidth = 0,
 		height: initialHeight = 0,
-		bezel: initialBezel = 26,
-		radius: initialRadius = 0,
-		scale: initialScale = 1,
+		bezel: initialBezel,
+		radius: initialRadius,
+		scale: initialScale,
+		drawFunction,
 	} = params
 
 	const canvasRef = useRef<HTMLCanvasElement>(null)
 	const imageDataRef = useRef<ImageData>(null)
 
-	const draw = useCallback(
-		(params: Partial<DrawDisplacementMapBaseParams> = {}) => {
+	const draw = useCallback<DrawHandler>(
+		(params = {}) => {
 			const {
 				width = initialWidth,
 				height = initialHeight,
@@ -31,7 +45,7 @@ export const useRefractionDisplacementMap = (params: Partial<DrawDisplacementMap
 				scale = initialScale,
 			} = params
 
-			const result = drawStandardLiquidGlassDisplacementMap({
+			const result = drawDisplacementMap({
 				width,
 				height,
 				radius,
@@ -39,6 +53,7 @@ export const useRefractionDisplacementMap = (params: Partial<DrawDisplacementMap
 				scale,
 				canvas: canvasRef.current || undefined,
 				image: imageDataRef.current || undefined,
+				drawFunction,
 			})
 
 			const { canvas, image } = result
@@ -48,7 +63,7 @@ export const useRefractionDisplacementMap = (params: Partial<DrawDisplacementMap
 
 			return result
 		},
-		[initialBezel, initialHeight, initialRadius, initialWidth, initialScale],
+		[initialBezel, initialHeight, initialRadius, initialWidth, initialScale, drawFunction],
 	)
 
 	return draw

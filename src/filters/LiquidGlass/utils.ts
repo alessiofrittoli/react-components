@@ -1,4 +1,7 @@
-export interface DrawDisplacementMapBaseParams {
+import type { Omit } from '@alessiofrittoli/type-utils'
+
+export interface DrawDisplacementMapFunctionParams {
+	data: ImageDataArray
 	/**
 	 * The displacement map width in pixels.
 	 *
@@ -21,6 +24,9 @@ export interface DrawDisplacementMapBaseParams {
 	 * @default 0
 	 */
 	radius?: number
+}
+
+export interface DrawDisplacementMapBaseParams extends Omit<DrawDisplacementMapFunctionParams, 'data'> {
 	/**
 	 * @default 1
 	 */
@@ -107,7 +113,7 @@ interface SDFParams {
  *
  * Get rounded rectangle Signed Distance.
  */
-const sdf = ({ cx, cy, hx, hy, r }: SDFParams): number => {
+export const sdf = ({ cx, cy, hx, hy, r }: SDFParams): number => {
 	const radius = Math.min(r, hx, hy)
 	const qx = Math.abs(cx - hx) - (hx - radius)
 	const qy = Math.abs(cy - hy) - (hy - radius)
@@ -115,7 +121,14 @@ const sdf = ({ cx, cy, hx, hy, r }: SDFParams): number => {
 	return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius
 }
 
-export type DrawDisplacementMapParams = CreateDisplacementImageDataParams & DrawDisplacementMapBaseParams
+export interface DrawDisplacementMapParams
+	extends CreateDisplacementImageDataParams, DrawDisplacementMapBaseParams {
+	/**
+	 * @default 1
+	 */
+	scale?: number
+	drawFunction?: (params: DrawDisplacementMapFunctionParams) => ImageDataArray
+}
 
 export interface DrawDisplacementMap {
 	canvas: HTMLCanvasElement
@@ -125,21 +138,9 @@ export interface DrawDisplacementMap {
 
 const MAX_SCALE = 3
 
-export const drawStandardLiquidGlassDisplacementMap = (
-	params: DrawDisplacementMapParams,
-): DrawDisplacementMap => {
-	const { width: _width, height: _height, radius: _radius = 0, scale = 1, bezel: _bezel = 26 } = params
+const signedDistanceRoundedRectangle = (params: DrawDisplacementMapFunctionParams): ImageDataArray => {
+	const { data: px, width, height, radius = 0, bezel = 26 } = params
 
-	const safeScale = Math.min(MAX_SCALE, scale)
-
-	const width = Math.ceil(_width * safeScale)
-	const height = Math.ceil(_height * safeScale)
-	const radius = Math.ceil(_radius * safeScale)
-	const bezel = Math.ceil(_bezel * safeScale)
-
-	const { canvas, context, image } = createImageData({ ...params, width, height })
-
-	const px = image.data
 	const hx = width / 2
 	const hy = height / 2
 
@@ -187,6 +188,29 @@ export const drawStandardLiquidGlassDisplacementMap = (
 			px[i + 3] = 255 // alpha channel (0 transparent -> 255 full opacity)
 		}
 	}
+
+	return px
+}
+
+export const drawDisplacementMap = (params: DrawDisplacementMapParams): DrawDisplacementMap => {
+	const {
+		width: _width,
+		height: _height,
+		radius: _radius = 0,
+		scale: _scale = 1,
+		bezel: _bezel = 26,
+		drawFunction = signedDistanceRoundedRectangle,
+	} = params
+
+	const scale = Math.min(MAX_SCALE, _scale)
+	const width = Math.ceil(_width * scale)
+	const height = Math.ceil(_height * scale)
+	const radius = Math.ceil(_radius * scale)
+	const bezel = Math.ceil(_bezel * scale)
+
+	const { canvas, context, image } = createImageData({ ...params, width, height })
+
+	drawFunction({ data: image.data, width, height, bezel, radius })
 
 	context.putImageData(image, 0, 0)
 

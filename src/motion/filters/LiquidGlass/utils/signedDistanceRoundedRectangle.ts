@@ -1,4 +1,4 @@
-import type { DisplacementDrawFunction } from '@/filters/LiquidGlass/utils/displacementMap'
+import type { DisplacementDrawFunction } from '@/motion/filters/LiquidGlass/utils/displacementMap'
 
 interface SDFParams {
 	/**

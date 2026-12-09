@@ -1,9 +1,9 @@
-import {
-	createImageData,
-	type CreateDisplacementImageDataParams,
-	type CreateImageDataResult,
-} from '@/filters/LiquidGlass/utils/createImageData'
-import { signedDistanceRoundedRectangle } from '@/filters/LiquidGlass/utils/signedDistanceRoundedRectangle'
+import type {
+	CreateDisplacementImageDataParams,
+	CreateImageDataResult,
+} from '@/motion/filters/LiquidGlass/utils/createImageData'
+import { signedDistanceRoundedRectangle } from '@/motion/filters/LiquidGlass/utils/signedDistanceRoundedRectangle'
+import { createImageData } from '@/motion/filters/LiquidGlass/utils/createImageData'
 
 export interface DrawDisplacementMapFunctionParams {
 	/**

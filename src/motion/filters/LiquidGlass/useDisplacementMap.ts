@@ -2,8 +2,8 @@ import type {
 	DrawDisplacementMap,
 	DrawDisplacementMapBaseParams,
 	DrawDisplacementMapParams,
-} from '@/filters/LiquidGlass/utils/displacementMap'
-import { drawDisplacementMap } from '@/filters/LiquidGlass/utils/displacementMap'
+} from '@/motion/filters/LiquidGlass/utils/displacementMap'
+import { drawDisplacementMap } from '@/motion/filters/LiquidGlass/utils/displacementMap'
 import { useCallback, useRef } from 'react'
 
 type DrawHandler = (params?: Partial<DrawDisplacementMapBaseParams>) => DrawDisplacementMap

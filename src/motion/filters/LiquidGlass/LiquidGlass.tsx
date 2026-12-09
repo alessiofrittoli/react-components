@@ -4,18 +4,18 @@ import type {
 	DisplacementDrawFunction,
 	DrawDisplacementMap,
 	DrawDisplacementMapBaseParams,
-} from '@/filters/LiquidGlass/utils/displacementMap'
-import type { PostProcessing, PreProcessing } from '@/filters/LiquidGlass/utils/cssFilters'
+} from '@/motion/filters/LiquidGlass/utils/displacementMap'
+import type { PostProcessing, PreProcessing } from '@/motion/filters/LiquidGlass/utils/cssFilters'
 import { memo, useCallback, useId, useImperativeHandle, useMemo, useRef } from 'react'
-import { useDisplacementMap } from '@/filters/LiquidGlass/useDisplacementMap'
-import { formatCssFilters } from '@/filters/LiquidGlass/utils/cssFilters'
+import { useDisplacementMap } from '@/motion/filters/LiquidGlass/useDisplacementMap'
+import { formatCssFilters } from '@/motion/filters/LiquidGlass/utils/cssFilters'
 import { useResizeObserver } from '@alessiofrittoli/react-hooks'
 import type { HTMLMotionProps, MotionValue } from 'motion/react'
 import { m, useMotionValue, useTransform } from 'motion/react'
 import type { Omit } from '@alessiofrittoli/type-utils'
 
-export type { PreProcessing, PostProcessing } from '@/filters/LiquidGlass/utils/cssFilters'
-export type { DisplacementDrawFunction } from '@/filters/LiquidGlass/utils/displacementMap'
+export type { PreProcessing, PostProcessing } from '@/motion/filters/LiquidGlass/utils/cssFilters'
+export type { DisplacementDrawFunction } from '@/motion/filters/LiquidGlass/utils/displacementMap'
 
 const getDistortion = ({
 	distortion,

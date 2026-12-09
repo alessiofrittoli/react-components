@@ -3,6 +3,12 @@
 @source "../../src";
 @source "../stories";
 
+@custom-variant docs {
+	&:where(.docs-story, .docs-story *) {
+		@slot;
+	}
+}
+
 @custom-variant dark {
 	&:where(.dark, .dark *):not(:where(.light, .light *)) {
 		@slot;

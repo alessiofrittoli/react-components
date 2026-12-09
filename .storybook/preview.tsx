@@ -4,6 +4,7 @@ import { definePreview } from '@storybook/react-vite'
 import addonDocs from '@storybook/addon-docs'
 import addonA11y from '@storybook/addon-a11y'
 import '@storybook/styles/preview.css'
+import { LazyMotion } from '@/motion'
 
 export default definePreview({
 	addons: [addonA11y(), addonDocs()],
@@ -18,6 +19,11 @@ export default definePreview({
 		},
 	},
 	decorators: [
+		Story => (
+			<LazyMotion>
+				<Story />
+			</LazyMotion>
+		),
 		(Story, { globals }) => (
 			<div className={`story-decorator-root ${globals['backgrounds']?.value}`}>
 				<Story />

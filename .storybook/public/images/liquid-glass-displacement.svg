@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="288" viewBox="0 0 512 288">
+  <defs>
+    <radialGradient id="bezel" cx="50%" cy="50%" rx="72%" ry="72%">
+      <stop offset=".68" stop-color="#8080ff"/>
+      <stop offset=".82" stop-color="#b080ff"/>
+      <stop offset=".93" stop-color="#ff80ff"/>
+      <stop offset="1" stop-color="#ff80ff"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="288" fill="#8080ff"/>
+  <rect x="1" y="1" width="510" height="286" rx="48" fill="url(#bezel)"/>
+</svg>
